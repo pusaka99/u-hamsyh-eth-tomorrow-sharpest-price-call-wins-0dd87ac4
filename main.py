@@ -21,9 +21,14 @@ The call was researched at build time, 9 Dec 2026 (~07:15 WIB):
 - Target: tomorrow, Thursday 10 Dec 2026, the day entries close.
 
 Gate: the text is 171 UTF-8 characters, inside the 1-240 range.
+Self-check: main() validates the forecast before writing -- 1-240
+characters and 1-2 sentences (a sentence ends on ". " + capital or a
+trailing "."; decimals like 4.00 do not count) -- and exits with a
+clear message instead of writing an invalid call.
 """
 
 import os
+import re
 
 FORECAST = (
     "ETH falls to $1,380 on Dec 10: the Dec 9 19:00 UTC FOMC 25bp hike "
@@ -32,7 +37,28 @@ FORECAST = (
 )
 
 
+def _validate_forecast(text: str) -> None:
+    """Gate self-check: forecast must be 1-240 chars, 1-2 sentences.
+
+    A sentence ends on ". " followed by a capital letter, or a trailing
+    "."; decimal points (4.00, 3.75) do not count as sentence ends.
+    Raises SystemExit with a clear message instead of writing bad output.
+    """
+    if not 1 <= len(text) <= 240:
+        raise SystemExit(
+            f"forecast gate failed: {len(text)} chars, must be 1-240"
+        )
+    sentences = len(re.findall(r"\.\s+[A-Z]", text))
+    if text.rstrip().endswith("."):
+        sentences += 1
+    if not 1 <= sentences <= 2:
+        raise SystemExit(
+            f"forecast gate failed: {sentences} sentences, must be 1-2"
+        )
+
+
 def main() -> None:
+    _validate_forecast(FORECAST)
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "entry.txt")
